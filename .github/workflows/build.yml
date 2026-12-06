@@ -14,8 +14,6 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
@@ -23,15 +21,20 @@ jobs:
       - name: Unzip project
         run: |
           mkdir project
-          unzip -q *.zip -d project
-          # اگر ZIP کے اندر ایک ہی فولڈر ہو تو اس کے اندر جائیں
-          if [ $(ls project | wc -l) -eq 1 ] && [ -d project/$(ls project) ]; then
-            mv project/*/* project/ 2>/dev/null || true
+          unzip -q ./*.zip -d project
+          S=$(find project -maxdepth 3 -name 'settings.gradle*' | head -1)
+          if [ -z "$S" ]; then
+            echo "ERROR: settings.gradle not found in ZIP"
+            ls -R project | head -80
+            exit 1
           fi
-          ls -R project | head -50
+          DIR=$(dirname "$S")
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+          echo "Project dir: $DIR"
+          ls -R "$DIR" | head -60
 
       - name: Build debug APK
-        working-directory: project
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon assembleDebug
 
       - uses: actions/upload-artifact@v4
